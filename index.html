@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor de Fotos - Logo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .canvas-container {
+            position: relative;
+            overflow: hidden;
+            touch-action: none;
+        }
+        
+        .logo-overlay {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            touch-action: none;
+            z-index: 10;
+        }
+        
+        .resize-handle {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            border: 2px solid white;
+            border-radius: 50%;
+            bottom: -10px;
+            right: -10px;
+            cursor: se-resize;
+            touch-action: none;
+        }
+        
+        .photos-grid {
+            display: grid;
+            gap: 0.5rem;
+            grid-template-columns: repeat(2, 1fr);
+        }
+        
+        .photos-grid.grid-3 {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        
+        .photo-item {
+            aspect-ratio: 1;
+            position: relative;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .photo-item:hover {
+            transform: scale(1.02);
+        }
+        
+        @media (orientation: landscape) {
+            .mobile-landscape {
+                flex-direction: row;
+            }
+            .canvas-landscape {
+                width: 70%;
+            }
+            .controls-landscape {
+                width: 30%;
+                padding-left: 1rem;
+            }
+            .photos-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .photos-grid.grid-3 {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-6">
+        <!-- Header -->
+        <div class="text-center mb-6">
+            <h1 class="text-2xl font-bold mb-2">Editor de Fotos</h1>
+            <p class="text-gray-400">Adicione sua logo e compartilhe</p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex flex-col mobile-landscape gap-6">
+            <!-- Canvas Area -->
+            <div class="canvas-landscape">
+                <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-semibold">Editor</h3>
+                        <button onclick="togglePhotoControls()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm transition-colors">
+                            ✨ Editar Foto
+                        </button>
+                    </div>
+                    <div id="canvasContainer" class="canvas-container bg-gray-700 rounded-lg min-h-96 flex items-center justify-center relative overflow-auto">
+                        <div id="uploadPrompt" class="text-center">
+                            <svg class="w-16 h-16 mx-auto mb-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                            </svg>
+                            <p class="text-gray-400">Toque para fazer upload da foto</p>
+                        </div>
+                        <div id="photosGrid" class="hidden w-full h-full grid gap-2 p-2"></div>
+                        <img id="mainImage" class="max-w-full max-h-full object-contain hidden" />
+                        <img id="logoOverlay" class="logo-overlay hidden" />
+                        <div id="resizeHandle" class="resize-handle hidden"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="controls-landscape">
+                <!-- Upload Section -->
+                <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-semibold mb-3">Upload da Foto</h3>
+                    <input type="file" id="imageUpload" accept="image/*" class="hidden">
+                    <button onclick="document.getElementById('imageUpload').click()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 rounded-lg transition-colors">
+                        📷 Selecionar Foto
+                    </button>
+                </div>
+
+                <!-- Logo Selection -->
+                <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-semibold mb-3">Escolher Logo</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="selectLogo('https://ik.imagekit.io/ys8l6suo53/logo%20preto.png?updatedAt=')" class="bg-gray-700 hover:bg-gray-600 p-3 rounded-lg transition-colors">
+                            <img src="https://ik.imagekit.io/ys8l6suo53/logo%20preto.png?updatedAt=" alt="Logo Preta" class="w-full h-12 object-contain">
+                            <p class="text-xs mt-1">Logo Preta</p>
+                        </button>
+                        <button onclick="selectLogo('https://ik.imagekit.io/ys8l6suo53/logo%20branca.png?updatedAt=')" class="bg-gray-700 hover:bg-gray-600 p-3 rounded-lg transition-colors">
+                            <img src="https://ik.imagekit.io/ys8l6suo53/logo%20branca.png?updatedAt=" alt="Logo Branca" class="w-full h-12 object-contain">
+                            <p class="text-xs mt-1">Logo Branca</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Photo Editing Controls -->
+                <div id="photoControls" class="bg-gray-800 rounded-lg p-4 mb-4 hidden">
+                    <h3 class="font-semibold mb-3">✨ Editar Foto</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm mb-1">Brilho</label>
+                            <input type="range" id="brightness" min="0" max="200" value="100" class="w-full">
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">Contraste</label>
+                            <input type="range" id="contrast" min="0" max="200" value="100" class="w-full">
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">Desfoque</label>
+                            <input type="range" id="blur" min="0" max="10" value="0" class="w-full">
+                        </div>
+                        <button onclick="resetFilters()" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-4 rounded-lg transition-colors">
+                            🔄 Resetar Filtros
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Logo Controls -->
+                <div id="logoControls" class="bg-gray-800 rounded-lg p-4 mb-4 hidden">
+                    <h3 class="font-semibold mb-3">Ajustar Logo</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm mb-1">Tamanho</label>
+                            <input type="range" id="logoSize" min="50" max="300" value="100" class="w-full">
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">Opacidade</label>
+                            <input type="range" id="logoOpacity" min="0.1" max="1" step="0.1" value="1" class="w-full">
+                        </div>
+                        <button onclick="removeLogo()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg transition-colors">
+                            🗑️ Remover Logo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Multiple Photos -->
+                <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-semibold mb-3">📷 Mais Fotos</h3>
+                    <button onclick="addMorePhotos()" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 px-4 rounded-lg transition-colors">
+                        ➕ Adicionar Mais Fotos
+                    </button>
+                    <input type="file" id="additionalPhotos" accept="image/*" multiple class="hidden">
+                </div>
+
+                <!-- Actions -->
+                <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-semibold mb-3">Ações</h3>
+                    <div class="space-y-3">
+                        <button onclick="downloadImage()" class="w-full bg-green-600 hover:bg-green-700 text-white py-3 px-4 rounded-lg transition-colors">
+                            💾 Salvar Foto HD
+                        </button>
+                        <div class="flex gap-2">
+                            <input type="tel" id="whatsappNumber" placeholder="(11) 99999-9999" class="flex-1 bg-gray-700 text-white px-3 py-2 rounded-lg">
+                            <button onclick="shareWhatsApp()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition-colors">
+                                📱
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentImage = null;
+        let logoElement = null;
+        let isDragging = false;
+        let isResizing = false;
+        let startX, startY, startWidth, startHeight, startLeft, startTop;
+        let allPhotos = [];
+        let currentPhotoIndex = 0;
+        let isGridMode = false;
+
+        // Upload handling
+        document.getElementById('imageUpload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    // Add to photos array
+                    allPhotos.push(e.target.result);
+                    
+                    if (allPhotos.length === 1) {
+                        // First photo - show single mode
+                        const img = document.getElementById('mainImage');
+                        img.src = e.target.result;
+                        img.classList.remove('hidden');
+                        document.getElementById('uploadPrompt').classList.add('hidden');
+                        currentImage = e.target.result;
+                        
+                        // Auto-add default logo (white version)
+                        setTimeout(() => {
+                            selectLogo('https://ik.imagekit.io/ys8l6suo53/logo%20branca.png?updatedAt=');
+                        }, 500);
+                    } else {
+                        // Multiple photos - show grid
+                        updatePhotosDisplay();
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Logo selection
+        function selectLogo(logoUrl) {
+            if (!currentImage) {
+                alert('Por favor, faça upload de uma foto primeiro!');
+                return;
+            }
+
+            const logo = document.getElementById('logoOverlay');
+            const handle = document.getElementById('resizeHandle');
+            const controls = document.getElementById('logoControls');
+            
+            logo.src = logoUrl;
+            logo.classList.remove('hidden');
+            handle.classList.remove('hidden');
+            controls.classList.remove('hidden');
+            
+            // Reset position and size
+            logo.style.left = '20px';
+            logo.style.top = '20px';
+            logo.style.width = '100px';
+            logo.style.height = 'auto';
+            logo.style.opacity = '1';
+            
+            logoElement = logo;
+            setupLogoInteraction();
+        }
+
+        // Logo interaction setup
+        function setupLogoInteraction() {
+            const logo = document.getElementById('logoOverlay');
+            const handle = document.getElementById('resizeHandle');
+            
+            // Dragging
+            logo.addEventListener('mousedown', startDrag);
+            logo.addEventListener('touchstart', startDrag);
+            
+            // Resizing
+            handle.addEventListener('mousedown', startResize);
+            handle.addEventListener('touchstart', startResize);
+            
+            document.addEventListener('mousemove', handleMove);
+            document.addEventListener('touchmove', handleMove);
+            document.addEventListener('mouseup', stopInteraction);
+            document.addEventListener('touchend', stopInteraction);
+        }
+
+        function startDrag(e) {
+            if (e.target.id === 'resizeHandle') return;
+            isDragging = true;
+            const rect = logoElement.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            startX = clientX - rect.left;
+            startY = clientY - rect.top;
+            e.preventDefault();
+        }
+
+        function startResize(e) {
+            isResizing = true;
+            const rect = logoElement.getBoundingClientRect();
+            startWidth = rect.width;
+            startHeight = rect.height;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            startX = clientX;
+            startY = clientY;
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleMove(e) {
+            if (!isDragging && !isResizing) return;
+            
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const container = document.getElementById('canvasContainer');
+            const containerRect = container.getBoundingClientRect();
+            
+            if (isDragging) {
+                const newLeft = clientX - containerRect.left - startX;
+                const newTop = clientY - containerRect.top - startY;
+                
+                logoElement.style.left = Math.max(0, Math.min(newLeft, containerRect.width - logoElement.offsetWidth)) + 'px';
+                logoElement.style.top = Math.max(0, Math.min(newTop, containerRect.height - logoElement.offsetHeight)) + 'px';
+            }
+            
+            if (isResizing) {
+                const deltaX = clientX - startX;
+                const deltaY = clientY - startY;
+                const delta = Math.max(deltaX, deltaY);
+                const newWidth = Math.max(30, Math.min(startWidth + delta, 300));
+                
+                logoElement.style.width = newWidth + 'px';
+                logoElement.style.height = 'auto';
+                
+                // Update slider
+                document.getElementById('logoSize').value = newWidth;
+            }
+            
+            e.preventDefault();
+        }
+
+        function stopInteraction() {
+            isDragging = false;
+            isResizing = false;
+        }
+
+        // Photo editing controls
+        function togglePhotoControls() {
+            const controls = document.getElementById('photoControls');
+            if (controls.classList.contains('hidden')) {
+                controls.classList.remove('hidden');
+            } else {
+                controls.classList.add('hidden');
+            }
+        }
+
+        function applyFilters() {
+            const img = document.getElementById('mainImage');
+            if (!img || img.classList.contains('hidden')) return;
+            
+            const brightness = document.getElementById('brightness').value;
+            const contrast = document.getElementById('contrast').value;
+            const blur = document.getElementById('blur').value;
+            
+            img.style.filter = `brightness(${brightness}%) contrast(${contrast}%) blur(${blur}px)`;
+        }
+
+        function resetFilters() {
+            const img = document.getElementById('mainImage');
+            if (img) {
+                img.style.filter = 'none';
+                document.getElementById('brightness').value = 100;
+                document.getElementById('contrast').value = 100;
+                document.getElementById('blur').value = 0;
+            }
+        }
+
+        // Photo editing event listeners
+        document.getElementById('brightness').addEventListener('input', applyFilters);
+        document.getElementById('contrast').addEventListener('input', applyFilters);
+        document.getElementById('blur').addEventListener('input', applyFilters);
+
+        // Logo controls
+        document.getElementById('logoSize').addEventListener('input', function(e) {
+            if (logoElement) {
+                logoElement.style.width = e.target.value + 'px';
+                logoElement.style.height = 'auto';
+            }
+        });
+
+        document.getElementById('logoOpacity').addEventListener('input', function(e) {
+            if (logoElement) {
+                logoElement.style.opacity = e.target.value;
+            }
+        });
+
+        function removeLogo() {
+            const logo = document.getElementById('logoOverlay');
+            const handle = document.getElementById('resizeHandle');
+            const controls = document.getElementById('logoControls');
+            
+            logo.classList.add('hidden');
+            handle.classList.add('hidden');
+            controls.classList.add('hidden');
+            logoElement = null;
+        }
+
+        // Download functionality
+        function downloadImage() {
+            if (!currentImage) {
+                alert('Nenhuma imagem para salvar!');
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            
+            img.onload = function() {
+                canvas.width = img.width;
+                canvas.height = img.height;
+                
+                // Draw main image
+                ctx.drawImage(img, 0, 0);
+                
+                // Draw logo if present
+                if (logoElement && !logoElement.classList.contains('hidden')) {
+                    const logoImg = new Image();
+                    logoImg.crossOrigin = 'anonymous';
+                    logoImg.onload = function() {
+                        const container = document.getElementById('canvasContainer');
+                        const scaleX = canvas.width / container.offsetWidth;
+                        const scaleY = canvas.height / container.offsetHeight;
+                        
+                        const logoX = parseInt(logoElement.style.left) * scaleX;
+                        const logoY = parseInt(logoElement.style.top) * scaleY;
+                        const logoWidth = logoElement.offsetWidth * scaleX;
+                        const logoHeight = logoElement.offsetHeight * scaleY;
+                        
+                        ctx.globalAlpha = parseFloat(logoElement.style.opacity || 1);
+                        ctx.drawImage(logoImg, logoX, logoY, logoWidth, logoHeight);
+                        
+                        // Download
+                        const link = document.createElement('a');
+                        link.download = 'foto-editada-hd.png';
+                        link.href = canvas.toDataURL('image/png', 1.0);
+                        link.click();
+                    };
+                    logoImg.src = logoElement.src;
+                } else {
+                    // Download without logo
+                    const link = document.createElement('a');
+                    link.download = 'foto-editada-hd.png';
+                    link.href = canvas.toDataURL('image/png', 1.0);
+                    link.click();
+                }
+            };
+            img.src = currentImage;
+        }
+
+        // WhatsApp sharing
+        function shareWhatsApp() {
+            const number = document.getElementById('whatsappNumber').value.replace(/\D/g, '');
+            
+            if (!number) {
+                alert('Por favor, digite o número do WhatsApp!');
+                return;
+            }
+            
+            if (!currentImage) {
+                alert('Nenhuma imagem para compartilhar!');
+                return;
+            }
+
+            // Create download first
+            downloadImage();
+            
+            // Open WhatsApp
+            const message = encodeURIComponent('Olá! Editei uma foto para você. Vou enviar agora! 📸');
+            const whatsappUrl = `https://wa.me/55${number}?text=${message}`;
+            window.open(whatsappUrl, '_blank');
+        }
+
+        // Format phone number input
+        document.getElementById('whatsappNumber').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            value = value.replace(/^(\d{2})(\d{5})(\d{4}).*/, '($1) $2-$3');
+            e.target.value = value;
+        });
+
+        // Multiple photos functionality
+        function addMorePhotos() {
+            document.getElementById('additionalPhotos').click();
+        }
+
+        document.getElementById('additionalPhotos').addEventListener('change', function(e) {
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    allPhotos.push(e.target.result);
+                    updatePhotosDisplay();
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+
+        function updatePhotosDisplay() {
+            if (allPhotos.length <= 1) return;
+            
+            const grid = document.getElementById('photosGrid');
+            const mainImg = document.getElementById('mainImage');
+            const uploadPrompt = document.getElementById('uploadPrompt');
+            
+            // Switch to grid mode
+            isGridMode = true;
+            grid.classList.remove('hidden');
+            mainImg.classList.add('hidden');
+            uploadPrompt.classList.add('hidden');
+            
+            // Determine grid layout based on number of photos
+            let gridCols = 'grid-cols-2';
+            if (allPhotos.length >= 4) gridCols = 'grid-cols-2';
+            if (allPhotos.length >= 6) gridCols = 'grid-cols-3';
+            
+            grid.className = `w-full h-full grid gap-2 p-2 ${gridCols}`;
+            
+            // Clear and populate grid
+            grid.innerHTML = '';
+            allPhotos.forEach((photo, index) => {
+                const photoContainer = document.createElement('div');
+                photoContainer.className = 'relative bg-gray-600 rounded-lg overflow-hidden cursor-pointer hover:bg-gray-500 transition-colors';
+                photoContainer.style.aspectRatio = '1';
+                
+                const img = document.createElement('img');
+                img.src = photo;
+                img.className = 'w-full h-full object-cover';
+                img.style.filter = getCurrentFilters();
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.innerHTML = '❌';
+                deleteBtn.className = 'absolute top-1 right-1 bg-red-600 text-white rounded-full w-6 h-6 text-xs hover:bg-red-700';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    removePhoto(index);
+                };
+                
+                photoContainer.appendChild(img);
+                photoContainer.appendChild(deleteBtn);
+                
+                photoContainer.onclick = () => selectSinglePhoto(index);
+                
+                grid.appendChild(photoContainer);
+            });
+        }
+
+        function getCurrentFilters() {
+            const brightness = document.getElementById('brightness').value;
+            const contrast = document.getElementById('contrast').value;
+            const blur = document.getElementById('blur').value;
+            return `brightness(${brightness}%) contrast(${contrast}%) blur(${blur}px)`;
+        }
+
+        function selectSinglePhoto(index) {
+            currentPhotoIndex = index;
+            isGridMode = false;
+            
+            const grid = document.getElementById('photosGrid');
+            const mainImg = document.getElementById('mainImage');
+            
+            grid.classList.add('hidden');
+            mainImg.classList.remove('hidden');
+            mainImg.src = allPhotos[index];
+            mainImg.style.filter = getCurrentFilters();
+            
+            currentImage = allPhotos[index];
+            
+            // Auto-add logo if not present
+            if (logoElement && logoElement.classList.contains('hidden')) {
+                selectLogo('https://ik.imagekit.io/ys8l6suo53/logo%20branca.png?updatedAt=');
+            }
+        }
+
+        // Offline Photography Game
+        let gameActive = false;
+        let gameScore = 0;
+        let gameLevel = 1;
+        let gameTargets = [];
+        let gameTimer = 30;
+        let gameInterval;
+
+        function showOfflineGame() {
+            const gameHTML = `
+                <div id="photographyGame" class="fixed inset-0 bg-gray-900 z-50 flex flex-col">
+                    <div class="bg-gray-800 p-4 text-center">
+                        <h2 class="text-xl font-bold mb-2">📸 Jogo da Fotografia Offline</h2>
+                        <div class="flex justify-between text-sm">
+                            <span>Pontos: <span id="gameScore">0</span></span>
+                            <span>Nível: <span id="gameLevel">1</span></span>
+                            <span>Tempo: <span id="gameTimer">30</span>s</span>
+                        </div>
+                    </div>
+                    <div id="gameArea" class="flex-1 relative bg-gradient-to-b from-blue-400 to-green-400 overflow-hidden">
+                        <div class="absolute top-4 left-4 right-4 text-center text-white">
+                            <p id="gameInstruction">Toque nos objetos para fotografá-los!</p>
+                        </div>
+                    </div>
+                    <div class="bg-gray-800 p-4 flex gap-2">
+                        <button onclick="startGame()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg">
+                            🎮 Iniciar Jogo
+                        </button>
+                        <button onclick="closeGame()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg">
+                            ❌ Fechar
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', gameHTML);
+        }
+
+        function startGame() {
+            gameActive = true;
+            gameScore = 0;
+            gameLevel = 1;
+            gameTimer = 30;
+            gameTargets = [];
+            
+            updateGameUI();
+            spawnTarget();
+            
+            gameInterval = setInterval(() => {
+                gameTimer--;
+                updateGameUI();
+                
+                if (gameTimer <= 0) {
+                    endGame();
+                }
+                
+                // Spawn new targets
+                if (Math.random() < 0.3 && gameTargets.length < gameLevel + 2) {
+                    spawnTarget();
+                }
+            }, 1000);
+        }
+
+        function spawnTarget() {
+            const gameArea = document.getElementById('gameArea');
+            if (!gameArea) return;
+            
+            const targets = ['📷', '🌸', '🦋', '🌳', '🏔️', '🌅', '🌙', '⭐', '🌈', '🦅'];
+            const target = targets[Math.floor(Math.random() * targets.length)];
+            
+            const targetElement = document.createElement('div');
+            targetElement.className = 'absolute text-4xl cursor-pointer hover:scale-110 transition-transform';
+            targetElement.innerHTML = target;
+            targetElement.style.left = Math.random() * (gameArea.offsetWidth - 60) + 'px';
+            targetElement.style.top = Math.random() * (gameArea.offsetHeight - 100) + 60 + 'px';
+            
+            targetElement.onclick = () => captureTarget(targetElement);
+            
+            gameArea.appendChild(targetElement);
+            gameTargets.push(targetElement);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (targetElement.parentNode) {
+                    targetElement.remove();
+                    gameTargets = gameTargets.filter(t => t !== targetElement);
+                }
+            }, 5000);
+        }
+
+        function captureTarget(targetElement) {
+            if (!gameActive) return;
+            
+            // Flash effect
+            targetElement.style.background = 'white';
+            targetElement.style.borderRadius = '50%';
+            targetElement.style.transform = 'scale(1.5)';
+            
+            setTimeout(() => {
+                targetElement.remove();
+                gameTargets = gameTargets.filter(t => t !== targetElement);
+            }, 200);
+            
+            gameScore += 10 * gameLevel;
+            
+            // Level up every 100 points
+            if (gameScore > 0 && gameScore % 100 === 0) {
+                gameLevel++;
+                gameTimer += 10; // Bonus time
+                showLevelUp();
+            }
+            
+            updateGameUI();
+        }
+
+        function showLevelUp() {
+            const gameArea = document.getElementById('gameArea');
+            const levelUpMsg = document.createElement('div');
+            levelUpMsg.className = 'absolute inset-0 flex items-center justify-center text-white text-2xl font-bold bg-black bg-opacity-50';
+            levelUpMsg.innerHTML = `🎉 NÍVEL ${gameLevel}! 🎉<br><small>+10 segundos bonus!</small>`;
+            gameArea.appendChild(levelUpMsg);
+            
+            setTimeout(() => {
+                levelUpMsg.remove();
+            }, 2000);
+        }
+
+        function updateGameUI() {
+            const scoreEl = document.getElementById('gameScore');
+            const levelEl = document.getElementById('gameLevel');
+            const timerEl = document.getElementById('gameTimer');
+            
+            if (scoreEl) scoreEl.textContent = gameScore;
+            if (levelEl) levelEl.textContent = gameLevel;
+            if (timerEl) timerEl.textContent = gameTimer;
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(gameInterval);
+            
+            const gameArea = document.getElementById('gameArea');
+            const endScreen = document.createElement('div');
+            endScreen.className = 'absolute inset-0 flex flex-col items-center justify-center text-white bg-black bg-opacity-80';
+            endScreen.innerHTML = `
+                <h3 class="text-3xl font-bold mb-4">📸 Fim de Jogo!</h3>
+                <p class="text-xl mb-2">Pontuação Final: ${gameScore}</p>
+                <p class="text-lg mb-4">Nível Alcançado: ${gameLevel}</p>
+                <button onclick="startGame()" class="bg-green-600 hover:bg-green-700 text-white py-2 px-6 rounded-lg">
+                    🔄 Jogar Novamente
+                </button>
+            `;
+            gameArea.appendChild(endScreen);
+        }
+
+        function closeGame() {
+            gameActive = false;
+            if (gameInterval) clearInterval(gameInterval);
+            const gameEl = document.getElementById('photographyGame');
+            if (gameEl) gameEl.remove();
+        }
+
+        // Detect offline status
+        window.addEventListener('offline', () => {
+            setTimeout(() => {
+                if (!navigator.onLine) {
+                    showOfflineGame();
+                }
+            }, 2000);
+        });
+
+        // Show offline message
+        window.addEventListener('offline', () => {
+            const offlineMsg = document.createElement('div');
+            offlineMsg.id = 'offlineMessage';
+            offlineMsg.className = 'fixed top-4 left-4 right-4 bg-orange-600 text-white p-3 rounded-lg text-center z-40';
+            offlineMsg.innerHTML = '📶 Sem internet! Um jogo será carregado em breve...';
+            document.body.appendChild(offlineMsg);
+        });
+
+        window.addEventListener('online', () => {
+            const offlineMsg = document.getElementById('offlineMessage');
+            if (offlineMsg) offlineMsg.remove();
+            closeGame();
+        });
+
+        function removePhoto(index) {
+            allPhotos.splice(index, 1);
+            if (allPhotos.length === 0) {
+                // Reset to upload state
+                isGridMode = false;
+                document.getElementById('photosGrid').classList.add('hidden');
+                document.getElementById('mainImage').classList.add('hidden');
+                document.getElementById('uploadPrompt').classList.remove('hidden');
+                currentImage = null;
+            } else if (allPhotos.length === 1) {
+                // Switch to single photo mode
+                selectSinglePhoto(0);
+            } else {
+                updatePhotosDisplay();
+            }
+        }
+
+        // Update apply filters to work with grid mode
+        function applyFilters() {
+            const filters = getCurrentFilters();
+            
+            if (isGridMode) {
+                // Apply to all photos in grid
+                const gridImages = document.querySelectorAll('#photosGrid img');
+                gridImages.forEach(img => {
+                    img.style.filter = filters;
+                });
+            } else {
+                // Apply to single photo
+                const img = document.getElementById('mainImage');
+                if (!img || img.classList.contains('hidden')) return;
+                img.style.filter = filters;
+            }
+        }
+
+        // Click to upload
+        document.getElementById('canvasContainer').addEventListener('click', function(e) {
+            if (e.target.id === 'canvasContainer' || e.target.id === 'uploadPrompt') {
+                document.getElementById('imageUpload').click();
+            }
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'969a542e04e96479',t:'MTc1NDI3MTQzOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
